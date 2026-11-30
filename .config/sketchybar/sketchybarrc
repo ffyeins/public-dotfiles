@@ -28,10 +28,7 @@ sketchybar --default icon.font="Roboto Mono:Bold:16.0"  \
                      icon.padding_left=10                  \
                      icon.padding_right=4
 
-# Compile hot-path event handler into a single file
-"$CONFIG_DIR/build.sh"
-
-# -- Left Side Items --
+# -- Items --
 source $ITEM_DIR/spaces.sh
 # source $ITEM_DIR/front_app.sh
 

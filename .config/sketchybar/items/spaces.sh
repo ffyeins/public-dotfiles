@@ -2,57 +2,52 @@
 
 sketchybar --add event aerospace_workspace_change
 
-# Map aerospace monitor ID → sketchybar display arrangement-id.
-# aerospace's monitor-appkit-nsscreen-screens-id matches sketchybar's arrangement-id.
-declare -A DISPLAY_MAP
-while IFS='|' read -r aero_id nsscreen_id; do
-  DISPLAY_MAP[$aero_id]=$nsscreen_id
-done <<< "$(aerospace list-monitors --format '%{monitor-id}|%{monitor-appkit-nsscreen-screens-id}')"
-
-# Create a space.<id> item for each workspace, grouped by monitor/display.
+# One item per AeroSpace workspace. The handler (plugins/aerospace.sh) restyles
+# them and keeps each item's display= in sync on every event, so the display
+# set here only matters for the first paint.
+#
+# %{monitor-appkit-nsscreen-screens-id} uses NSScreen ordering, which matches
+# sketchybar's display arrangement-id (per `aerospace list-monitors --help`).
+#
+# Workspace 0 is moved after 9 but before the letter workspaces
+# (aerospace sorts 0 first).
 ARGS=()
-for aero_id in $(aerospace list-monitors | awk '{print $1}'); do
-  display_id="${DISPLAY_MAP[$aero_id]:-$aero_id}"
+while IFS='|' read -r sid display_id; do
+  [ -z "$sid" ] && continue
+  ARGS+=(--add item space.$sid center                              \
+         --set space.$sid icon="$sid"                              \
+                          icon.align=center                        \
+                          icon.padding_left=8                      \
+                          icon.padding_right=8                     \
+                          padding_left=5                           \
+                          padding_right=5                          \
+                          display="$display_id"                    \
+                          background.drawing=on                    \
+                          background.color=$UNFOCUSED_BG_COLOR     \
+                          label.drawing=off                        \
+                          label.font="sketchybar-app-font:Regular:16.0" \
+                          label.padding_left=8                     \
+                          label.padding_right=8                    \
+                          label.y_offset=0                         \
+                          click_script="aerospace workspace $sid")
+done <<< "$(aerospace list-workspaces --all --format '%{workspace}|%{monitor-appkit-nsscreen-screens-id}' | awk '
+  /^0\|/ { zero=$0; next }
+  /^[A-Za-z]/ && zero != "" { print zero; zero="" }
+  { print }
+  END { if (zero != "") print zero }
+')"
 
-  # Reorder workspaces so 0 appears after 9 but before letter workspaces.
-  # (aerospace sorts alphanumerically, putting 0 before 1)
-  for sid in $(aerospace list-workspaces --monitor "$aero_id" | awk '
-    /^0$/ { has_zero=1; next }
-    /^[A-Za-z]/ && !placed && has_zero { print "0"; placed=1 }
-    { print }
-    END { if (has_zero && !placed) print "0" }
-  '); do
-    ARGS+=(--add item space.$sid center                              \
-           --set space.$sid icon="$sid"                              \
-                            icon.align=center                        \
-                            icon.padding_left=8                      \
-                            icon.padding_right=8                     \
-                            padding_left=5                           \
-                            padding_right=5                          \
-                            display="$display_id"                    \
-                            background.drawing=on                    \
-                            background.color=$UNFOCUSED_BG_COLOR     \
-                            label.drawing=off                        \
-                            label.font="sketchybar-app-font:Regular:16.0" \
-                            label.padding_left=8                     \
-                            label.padding_right=8                    \
-                            label.y_offset=0                         \
-                            click_script="aerospace workspace $sid")
-  done
-done
-
-# Hidden item that subscribes to events and runs the compiled event handler.
-# aerospace_workspace_change: fired by aerospace on workspace switch / window move.
-# front_app_switched: fired by sketchybar when focused app changes (window open/close).
+# Hidden item that runs the event handler. Events:
+#   aerospace_workspace_change: workspace switch / window moved (aerospace.toml)
+#   front_app_switched, space_windows_change: windows opened or closed
+#   system_woke, display_change: monitors may have changed
 ARGS+=(--add item space_trigger center \
        --set space_trigger drawing=off \
-                           script="$PLUGIN_DIR/aerospace_compiled.sh" \
-       --subscribe space_trigger aerospace_workspace_change front_app_switched space_windows_change system_woke)
+                           script="$PLUGIN_DIR/aerospace.sh" \
+       --subscribe space_trigger aerospace_workspace_change front_app_switched space_windows_change system_woke display_change)
 
 sketchybar "${ARGS[@]}"
 
-# Cache workspace list for the event handler (refreshed on every sketchybar --reload)
-aerospace list-workspaces --monitor all > /tmp/sketchybar_workspaces
-
-# Let the event handler do initial styling (avoids duplicating its logic here)
-sketchybar --trigger aerospace_workspace_change
+# Let the event handler do the initial styling (avoids duplicating its logic here).
+# RESET=1: the items were just (re)created, so the handler's saved state is void.
+sketchybar --trigger aerospace_workspace_change RESET=1

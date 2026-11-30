@@ -4,6 +4,9 @@
 # Create new session and window
 tmux new -s main -n main
 
+# New session from within tmux
+prefix + : then type "new-session -s name"
+
 # Inside tmux, create new window
 tmux new-window -n xxx
 

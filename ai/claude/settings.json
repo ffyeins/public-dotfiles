@@ -61,5 +61,6 @@
   "askUserQuestionTimeout": "never",
   "tui": "fullscreen",
   "autoCompactEnabled": true,
-  "agentPushNotifEnabled": true
+  "agentPushNotifEnabled": true,
+  "model": "opus"
 }
