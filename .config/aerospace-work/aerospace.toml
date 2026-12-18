@@ -1,6 +1,14 @@
 # AeroSpace window manager configuration
 # Docs: https://nikitabobko.github.io/AeroSpace/guide
 
+# With config-version 2, the workspaces that always exist (even when empty)
+# are the ones listed here; version 1 inferred them from the bindings.
+# Sketchybar (items/spaces.sh) gets one item per workspace that exists when
+# it loads, so list every workspace bound below.
+config-version = 2
+persistent-workspaces = ['T', 'I', 'C', 'B', 'D', 'W', 'S', 'P', 'Y',
+                         '0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
+
 start-at-login = false
 
 # Flatten nested containers and normalize opposite-orientation nesting
@@ -34,7 +42,7 @@ outer.top = [{ monitor.secondary = 35 }, 35 ]
 # Workspace-to-monitor assignments
 # ──────────────────────────────────────────────
 # Letter workspaces are mnemonic (T=Terminal, C=Chat, etc.).
-# 0-5 are general-purpose; 0-5 on main, 6-9 on secondary.
+# Number workspaces are general-purpose: 0 and 6-9 on main, 1-5 on secondary.
 [workspace-to-monitor-force-assignment]
 T = 'main'
 I = 'main'
