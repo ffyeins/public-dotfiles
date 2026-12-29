@@ -95,6 +95,10 @@ autoload -Uz add-zsh-hook
 add-zsh-hook preexec _mouse_leak_preexec
 add-zsh-hook precmd _reset_mouse_modes
 
+# Allow # comments in typed/pasted commands (zsh only allows them in scripts
+# by default). Quote a word that starts with a literal #.
+setopt interactive_comments
+
 # Load OS-specific configuration
 if [[ "$(uname)" == "Linux" ]]; then
     [[ -f ~/dotfiles/.zshrc.linux ]] && source ~/dotfiles/.zshrc.linux
@@ -110,3 +114,4 @@ if [[ "$(uname)" == "Darwin" ]]; then
 elif [[ -f /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh ]]; then
     source /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
 fi
+export PATH="$HOME/.local/bin:$PATH"
