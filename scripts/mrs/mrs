@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+# Status table of every repo in ~/.mrconfig, one line per repo. With -v, also lists the
+# changed files, unpushed branches and stashes behind the numbers.
+# ↑/↓ compare against the last fetch; this script never touches the network.
+# Has to run on macOS's bash 3.2 and BSD tools as well as on Linux.
+
+set -uo pipefail
+
+verbose=
+case ${1-} in
+    '') ;;
+    -v) verbose=1 ;;
+    *) echo "usage: mrs [-v]" >&2; exit 2 ;;
+esac
+
+# mr would also load a .mrconfig from the current directory or its parents, and fail if
+# it isn't trusted.
+cd ~ || exit 1
+
+if [[ -t 1 ]]; then
+    color=always
+    cols=$(tput cols)
+    reset=$'\e[0m' bold=$'\e[1m' dim=$'\e[2m'
+    red=$'\e[31m' green=$'\e[32m' yellow=$'\e[33m' magenta=$'\e[35m' cyan=$'\e[36m' white=$'\e[37m'
+else
+    color=never
+    cols=   # no limit
+    reset='' bold='' dim='' red='' green='' yellow='' magenta='' cyan='' white=''
+fi
+tab=$'\t'
+now=$(date +%s)
+
+# The helpers answer in $REPLY: a subshell per table cell would be slow.
+
+# BSD wc pads its output with spaces; the arithmetic drops them
+count_lines() {
+    REPLY=0
+    [[ -z $1 ]] || REPLY=$(( $(wc -l <<< "$1") ))
+}
+
+# Cuts or pads text to a width: text width
+# printf can't pad it, because its widths count bytes and "…" has three.
+cell() {
+    local padding
+    REPLY=$1
+    (( ${#REPLY} > $2 )) && REPLY="${1:0:$(( $2 - 1 ))}…"
+    printf -v padding '%*s' $(( $2 - ${#REPLY} )) ''
+    REPLY=$REPLY$padding
+}
+
+# Right-aligned number, or a dot for zero: number width style
+number() {
+    local padding
+    if (( $1 )); then
+        printf -v padding '%*s' $(( $2 - ${#1} )) ''
+        REPLY=$padding$3$1$reset
+    else
+        printf -v padding '%*s' $(( $2 - 1 )) ''
+        REPLY="$padding${dim}·$reset"
+    fi
+}
+
+# Time since an epoch, such as 3d or 8mo
+age() {
+    local days=$(( (now - $1) / 86400 ))
+    if   (( days < 1 ));   then REPLY=today
+    elif (( days < 14 ));  then REPLY=${days}d
+    elif (( days < 60 ));  then REPLY=$(( days / 7 ))w
+    elif (( days < 730 )); then REPLY=$(( days / 30 ))mo
+    else REPLY=$(( days / 365 ))y
+    fi
+}
+
+# One line of -v, with its age on the right: style label branch text epoch
+# The branch can be empty.
+detail() {
+    local when text="$3${3:+  }$4"
+    age "$5"; when=$REPLY
+    if [[ -n $cols ]]; then
+        # Not at the far edge of a wide terminal, where the age is hard to match to its line
+        cell "$text" $(( (cols < 110 ? cols : 110) - 14 - ${#when} )); text=$REPLY
+    fi
+    # Colored after cutting, since escape codes would count as text
+    [[ -n $3 ]] && text=$bold$white${text:0:${#3}}$reset${text:${#3}}
+    printf '  %s%-8s%s  %s  %s%s%s\n' "$1" "$2" "$reset" "$text" "$dim" "$when" "$reset"
+}
+
+names=() branches=() files=() unpushed=() stashes=() remotes=()
+name_width=4 branch_width=6 remote_width=6   # the headers
+while IFS= read -r repo; do
+    name=${repo#"$HOME"/}
+    branch=$(git -C "$repo" branch --show-current 2>/dev/null)
+    branch=${branch:-(detached)}
+
+    if counts=$(git -C "$repo" rev-list --left-right --count '@{upstream}...HEAD' 2>/dev/null); then
+        read -r behind ahead <<< "$counts"
+        remote=
+        (( ahead )) && remote="↑$ahead"
+        (( behind )) && remote="$remote${remote:+ }↓$behind"
+    else
+        remote='no upstream'
+    fi
+
+    names+=("$name") branches+=("$branch") remotes+=("$remote")
+    # Yellow like the changed column; git's default is red
+    files+=("$(git -C "$repo" -c color.status="$color" -c color.status.changed=yellow \
+        -c color.status.untracked=yellow status --short)")
+    # The grep drops commits without a branch, which git adds to connect the others
+    unpushed+=("$(git -C "$repo" log --branches --not --remotes --simplify-by-decoration \
+        --decorate-refs=refs/heads --format='%ct%x09%D%x09%s' | grep -v "$tab$tab")")
+    stashes+=("$(git -C "$repo" stash list --format='%ct%x09%gs' |
+        sed -E 's/(WIP on [^:]+: )[0-9a-f]+ /\1/')")
+
+    (( ${#name} > name_width )) && name_width=${#name}
+    (( ${#branch} > branch_width )) && branch_width=${#branch}
+    (( ${#remote} > remote_width )) && remote_width=${#remote}
+done < <(mr -d ~ --no-print-action --no-print-footer list | grep .)
+(( ${#names[@]} )) || { echo "mrs: mr listed no repos" >&2; exit 1; }
+
+# In a narrow terminal, cut the branches first, then the names
+if [[ -n $cols ]]; then
+    room=$(( cols - 34 - remote_width ))   # 34: icon, gaps and the three number columns
+    max=$(( room - name_width ))
+    (( max < 10 )) && max=10
+    (( branch_width > max )) && branch_width=$max
+    max=$(( room - branch_width ))
+    (( max < 10 )) && max=10
+    (( name_width > max )) && name_width=$max
+fi
+
+cell repo "$name_width"; header=$REPLY
+cell branch "$branch_width"; header="$header  $REPLY"
+printf '%s  %s  changed  unpushed  stashed  remote%s\n' "$dim" "$header" "$reset"
+
+attention=()
+for i in "${!names[@]}"; do
+    cell "${names[i]}" "$name_width"; name=$REPLY
+    cell "${branches[i]}" "$branch_width"; branch=$REPLY
+
+    if [[ -n ${files[i]}${unpushed[i]}${stashes[i]}${remotes[i]} ]]; then
+        attention+=("$i")
+        line="${yellow}•$reset $bold$white$name$reset  $yellow$branch$reset"
+    else
+        line="${green}✓$reset $dim$name  $branch$reset"
+    fi
+
+    count_lines "${files[i]}";    number "$REPLY" 9 "$yellow";   line=$line$REPLY
+    count_lines "${unpushed[i]}"; number "$REPLY" 10 "$green";   line=$line$REPLY
+    count_lines "${stashes[i]}";  number "$REPLY" 9 "$magenta";  line=$line$REPLY
+
+    case ${remotes[i]} in
+        '')   line="$line  $dim=$reset" ;;
+        *↓*)  line="$line  $red${remotes[i]}$reset" ;;
+        *)    line="$line  $cyan${remotes[i]}$reset" ;;
+    esac
+    printf '%s\n' "$line"
+done
+
+(( ${#attention[@]} )) || exit 0
+
+if [[ -z $verbose ]]; then
+    [[ -t 1 ]] && printf '\n%s  mrs -v lists the files, branches and stashes%s\n' "$dim" "$reset"
+    exit 0
+fi
+
+for i in "${attention[@]}"; do
+    [[ -n ${files[i]}${unpushed[i]}${stashes[i]} ]] || continue
+    printf '\n%s%s%s\n' "$bold$white" "${names[i]}" "$reset"
+    [[ -n ${files[i]} ]] && sed 's/^/  /' <<< "${files[i]}"
+    [[ -n ${unpushed[i]} ]] && while IFS=$tab read -r epoch branch subject; do
+        detail "$green" unpushed "${branch#HEAD -> }" "$subject" "$epoch"
+    done <<< "${unpushed[i]}"
+    [[ -n ${stashes[i]} ]] && while IFS=$tab read -r epoch message; do
+        detail "$magenta" stash '' "$message" "$epoch"
+    done <<< "${stashes[i]}"
+done
+exit 0

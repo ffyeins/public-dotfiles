@@ -19,7 +19,7 @@ listed in `file-list.txt`.
 - `fonts/`: JetBrains Mono Nerd Font
 - `gitfiles/`: a `.gitignore` template (OS, editor and secret files)
 - `iterm2/`: iTerm2 preferences and color schemes (macOS)
-- `scripts/`: mdread, mdprint and tmux helpers (see [Scripts](#scripts))
+- `scripts/`: mdread, mdprint, mrs and tmux helpers (see [Scripts](#scripts))
 
 ## Syncing from ~/dotfiles
 
@@ -66,6 +66,7 @@ brew install tree-sitter-cli          # required by nvim-treesitter
 brew install zsh-syntax-highlighting  # sourced at the end of .zshrc
 brew install comrak                   # mdread and mdtohtml
 brew install jq                       # Claude Code git-guard hook
+brew install mr                       # mrs
 ```
 
 ### 3. Install fonts
@@ -194,6 +195,7 @@ bindings in `.tmux.conf`, not from PATH.
 | `mdread file.md` | `mdread/mdread --light` | Renders markdown like GitHub does and opens it in the browser. Needs `comrak`. `--help` lists options |
 | `mdtohtml file.md` | `mdread/mdtohtml` | Writes a GitHub-styled `.html` file next to each markdown file |
 | `mdprint file.md` | `mdprint.sh` | Runs the prebuilt `mdprint` binary for macOS (arm64) or Linux. `mdprint -` reads stdin |
+| `mrs` | `mrs/mrs` | Shows the git status of many repos in one table: changed files, unpushed branches, stashes, ahead/behind. `mrs -v` lists the details. Needs `mr` (myrepos) and your own `~/.mrconfig`; run `mr register` in a repo to add it |
 | `runcaffeinate`, `killcaffeinate` | `run_caffeinate.sh` | Keeps the Mac awake with `caffeinate -d` in a background tmux session, and stops it |
 | `prefix` + `y` | `tmux_copy_last_output.sh` | Copies the last command and its output in the pane |
 | `prefix` + `w` | `tmux_fuzzy_switch.sh` | Fuzzy-finds a tmux session or window and switches to it |
