@@ -105,9 +105,14 @@ while IFS= read -r repo; do
     # Yellow like the changed column; git's default is red
     files+=("$(git -C "$repo" -c color.status="$color" -c color.status.changed=yellow \
         -c color.status.untracked=yellow status --short)")
-    # The grep drops commits without a branch, which git adds to connect the others
-    unpushed+=("$(git -C "$repo" log --branches --not --remotes --simplify-by-decoration \
-        --decorate-refs=refs/heads --format='%ct%x09%D%x09%s' | grep -v "$tab$tab")")
+    # Without a remote there is nowhere to push, and every branch would count
+    tips=
+    if [[ -n $(git -C "$repo" remote) ]]; then
+        # The grep drops commits without a branch, which git adds to connect the others
+        tips=$(git -C "$repo" log --branches --not --remotes --simplify-by-decoration \
+            --decorate-refs=refs/heads --format='%ct%x09%D%x09%s' | grep -v "$tab$tab")
+    fi
+    unpushed+=("$tips")
     stashes+=("$(git -C "$repo" stash list --format='%ct%x09%gs' |
         sed -E 's/(WIP on [^:]+: )[0-9a-f]+ /\1/')")
 
@@ -149,9 +154,10 @@ for i in "${!names[@]}"; do
     count_lines "${stashes[i]}";  number "$REPLY" 9 "$magenta";  line=$line$REPLY
 
     case ${remotes[i]} in
-        '')   line="$line  $dim=$reset" ;;
-        *↓*)  line="$line  $red${remotes[i]}$reset" ;;
-        *)    line="$line  $cyan${remotes[i]}$reset" ;;
+        '')            line="$line  $dim=$reset" ;;
+        'no upstream') line="$line  $dim${remotes[i]}$reset" ;;
+        *↓*)           line="$line  $red${remotes[i]}$reset" ;;
+        *)             line="$line  $cyan${remotes[i]}$reset" ;;
     esac
     printf '%s\n' "$line"
 done
