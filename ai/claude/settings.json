@@ -18,7 +18,8 @@
       "Read(//Users/fran/dev/claude-skills/doc-lookup/skills/doc-lookup/devdocs/**)"
     ],
     "ask": [
-      "Bash(sudo *)"
+      "Bash(sudo *)",
+      "Bash(mr *)"
     ],
     "defaultMode": "auto",
     "disableBypassPermissionsMode": "disable"

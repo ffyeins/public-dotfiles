@@ -62,6 +62,8 @@ alias lst='eza --classify=auto -a --group-directories-first --git-ignore -T -L 3
 
 alias lg='lazygit'
 
+alias mrs="$SCRIPTS_DIR/mrs/mrs" # status of every repo in ~/.mrconfig, from any directory
+
 alias traffic-report='~/dotfiles/scripts/commute-report'
 
 alias tq='ask tmux' # quick tmux questions: ~/dev/helper-agent
