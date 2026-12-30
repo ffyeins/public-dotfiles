@@ -85,7 +85,7 @@ detail() {
     printf '  %s%-8s%s  %s  %s%s%s\n' "$1" "$2" "$reset" "$text" "$dim" "$when" "$reset"
 }
 
-names=() branches=() files=() unpushed=() stashes=() remotes=()
+names=() branches=() files=() unpushed=() stashes=() remotes=() alerts=()
 name_width=4 branch_width=6 remote_width=6   # the headers
 while IFS= read -r repo; do
     name=${repo#"$HOME"/}
@@ -105,14 +105,14 @@ while IFS= read -r repo; do
     # Yellow like the changed column; git's default is red
     files+=("$(git -C "$repo" -c color.status="$color" -c color.status.changed=yellow \
         -c color.status.untracked=yellow status --short)")
-    # Without a remote there is nowhere to push, and every branch would count
-    tips=
-    if [[ -n $(git -C "$repo" remote) ]]; then
-        # The grep drops commits without a branch, which git adds to connect the others
-        tips=$(git -C "$repo" log --branches --not --remotes --simplify-by-decoration \
-            --decorate-refs=refs/heads --format='%ct%x09%D%x09%s' | grep -v "$tab$tab")
-    fi
+    # The grep drops commits without a branch, which git adds to connect the others
+    tips=$(git -C "$repo" log --branches --not --remotes --simplify-by-decoration \
+        --decorate-refs=refs/heads --format='%ct%x09%D%x09%s' | grep -v "$tab$tab")
     unpushed+=("$tips")
+    # Without a remote there is nowhere to push, so these two are nothing to look at
+    alert=''
+    [[ -n $(git -C "$repo" remote) ]] && alert=$remote$tips
+    alerts+=("$alert")
     stashes+=("$(git -C "$repo" stash list --format='%ct%x09%gs' |
         sed -E 's/(WIP on [^:]+: )[0-9a-f]+ /\1/')")
 
@@ -142,7 +142,7 @@ for i in "${!names[@]}"; do
     cell "${names[i]}" "$name_width"; name=$REPLY
     cell "${branches[i]}" "$branch_width"; branch=$REPLY
 
-    if [[ -n ${files[i]}${unpushed[i]}${stashes[i]}${remotes[i]} ]]; then
+    if [[ -n ${files[i]}${stashes[i]}${alerts[i]} ]]; then
         attention+=("$i")
         line="${yellow}•$reset $bold$white$name$reset  $yellow$branch$reset"
     else

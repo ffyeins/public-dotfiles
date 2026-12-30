@@ -12,14 +12,11 @@
       "Bash(jq *)",
       "Bash(shellcheck *)",
       "Bash(git mv *)",
-      "Bash(bash:*)",
-      "Bash(python3:*)",
       "Read(//Users/fran/dev/claude-skills/doc-lookup/skills/doc-lookup/docs/**)",
       "Read(//Users/fran/dev/claude-skills/doc-lookup/skills/doc-lookup/devdocs/**)"
     ],
     "ask": [
-      "Bash(sudo *)",
-      "Bash(mr *)"
+      "Bash(sudo *)"
     ],
     "defaultMode": "auto",
     "disableBypassPermissionsMode": "disable"
@@ -28,7 +25,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|EnterWorktree|Agent",
+        "matcher": "Bash|Monitor",
         "hooks": [
           {
             "type": "command",

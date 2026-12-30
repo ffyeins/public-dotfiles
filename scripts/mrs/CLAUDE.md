@@ -16,7 +16,7 @@ with their age.
 | --- | --- |
 | `✓` / `•` | nothing to report / something to look at |
 | changed | lines in `git status --short` |
-| unpushed | branch tips with commits that are on no remote; always zero in a repo without remotes |
+| unpushed | branch tips with commits that are on no remote |
 | stashed | number of stashes |
 | remote | `=` even with the upstream; `↑2` `↓4` commits ahead of / behind it, as of the last fetch; `no upstream` branch tracks nothing, or detached HEAD |
 
@@ -36,8 +36,9 @@ with their age.
   In the table, repo names are bold white and branches yellow, or both dimmed if the repo is clean.
   In `-v`, both are bold white.
 - **No colors when piped** (`[[ -t 1 ]]`). git's own output gets the same choice through `$color`.
-- **A repo without remotes has no unpushed branches**: there is nowhere to push them. With a remote,
-  a branch that was never pushed does count.
+- **A repo without remotes is clean (`✓`) unless it has changes or stashes.** There is nowhere to
+  push, so its unpushed number and `no upstream` are shown but don't affect the icon. With a remote,
+  both are something to look at.
 - The `git log` options for unpushed branches match mr's built-in `git_status`. Because of
   `--simplify-by-decoration` they list branch tips, not every unpushed commit. It also adds commits
   without a branch to connect the others; the script drops those.

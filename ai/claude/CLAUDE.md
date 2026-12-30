@@ -13,5 +13,7 @@ Minimize searches. Default to trying the obvious fix first, not exhaustive resea
 ## Git Commit Policy enforcement
 
 The Git Commit Policy (in the imported AGENTS.md) is enforced by
-`~/.claude/hooks/git-guard.sh`, which denies commit/push/pull outside the
-throwaway-repo exception, in any form. Don't work around it.
+`~/.claude/hooks/git-guard.sh`. It denies `git push` and `mr commit/push/update`
+everywhere, and other commands that change history (commit, pull, merge, rebase,
+reset, ...) unless they write out a temp path: `cd /tmp/...` or
+`git -C /tmp/...`, not a variable. Don't work around it.
